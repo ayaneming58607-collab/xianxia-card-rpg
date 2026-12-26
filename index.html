@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>修仙界採花記：人妻殺手巡修記（卡牌版）</title>
+  <link rel="stylesheet" href="css/style.css?v=15" />
+</head>
+<body>
+  <!-- 動態水墨背景層（若 assets/bg.jpg 存在將自動套用為底圖） -->
+  <div id="bg-layer" class="bg-layer">
+    <div class="ink-mist ink-mist-1"></div>
+    <div class="ink-mist ink-mist-2"></div>
+    <div class="ink-vignette"></div>
+  </div>
+
+  <!-- 全螢幕特效容器（粒子、浮動傷害、震動、和董 Cut-in） -->
+  <div id="fx-overlay" class="fx-overlay"></div>
+
+  <!-- FPS 風格低血量紅邊脈動警示層（HP < 1/3 時持續閃爍） -->
+  <div id="low-hp-vignette" class="low-hp-vignette hidden"></div>
+
+  <!-- V董低血量 5 秒危急跳圖提示 -->
+  <div id="low-hp-popup" class="low-hp-popup hidden">
+    <div class="low-hp-card">
+      <div class="low-hp-header">
+        <span class="low-hp-badge">⚠️ 精氣危急・低於 1/3！</span>
+        <button id="btn-close-low-hp" class="low-hp-close" title="提前關閉">✕</button>
+      </div>
+      <div class="low-hp-img-wrap">
+        <img src="assets/portraits/low_hp_alert.png?v=9" alt="V董瀕死危機" />
+      </div>
+      <div class="low-hp-caption">「冷汗直流⋯⋯再不回血就要變標靶了！」</div>
+      <div class="low-hp-timer-track">
+        <div id="low-hp-timer-bar" class="low-hp-timer-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 和董斜切霓虹特寫 Cut-in Banner -->
+  <div id="hedong-cutin" class="hedong-cutin hidden">
+    <div class="cutin-slash-bg"></div>
+    <div class="cutin-content">
+      <div class="cutin-portrait-wrap" id="cutin-portrait-wrap"></div>
+      <div class="cutin-text-wrap">
+        <div class="cutin-tag">⚡ 黃油天尊・和董 強制介入</div>
+        <div class="cutin-skill-name" id="cutin-skill-name">🌸 紳士光束</div>
+        <div class="cutin-quote" id="cutin-quote">「4K60FPS 無碼衝擊！」</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頂部標題與修仙進度條 -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <div class="brand-seal">採花</div>
+      <div>
+        <h1 class="game-title">修仙界採花記 <span class="title-sub">人妻殺手巡修記・卡牌版</span></h1>
+        <div class="stage-track" id="stage-track"></div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span id="ng-badge" class="ng-badge hidden">🔥 二週目 NG+</span>
+      <button id="btn-theme" class="icon-btn" title="切換水墨宣紙 / 暗夜風格">🎨 水墨宣紙</button>
+      <button id="btn-bgm" class="icon-btn" title="古風五聲音階背景音樂開關">🎵 古風BGM：關</button>
+      <button id="btn-sound" class="icon-btn" title="武俠合成音效開關">🔊 音效：開</button>
+      <button id="btn-assets" class="icon-btn" title="檢視圖資掛載狀態">🖼️ 圖資清單</button>
+      <button id="btn-restart" class="icon-btn danger-btn" title="重新開局">🔄 重開一局</button>
+    </div>
+  </header>
+
+  <!-- 常駐人妻傳音公告欄（擊敗關卡 Boss 後釘選） -->
+  <div id="harem-banner" class="harem-banner hidden">
+    <div class="harem-banner-inner">
+      <span class="harem-badge">💌 人妻傳音</span>
+      <p id="harem-banner-text" class="harem-banner-text"></p>
+      <button id="btn-close-banner" class="banner-close" title="收起傳音">✕</button>
+    </div>
+  </div>
+
+  <!-- 主遊戲雙欄佈局（依白皮書 1.2 : 1.8 比例） -->
+  <main id="game-shell" class="game-shell">
+    <!-- 左欄：主角狀態、二週目和董動態、5格法寶裝備欄 -->
+    <aside class="panel left-panel">
+      <!-- 主角卡片 -->
+      <section class="hero-card">
+        <div class="hero-header">
+          <div class="avatar-frame" id="hero-avatar-frame">
+            <img id="hero-avatar-img" alt="採花仙尊_v董" class="hidden" />
+            <div id="hero-avatar-fallback" class="ink-placeholder hero-fallback">
+              <span class="seal-char">v董</span>
+              <span class="fallback-sub">水墨少俠</span>
+            </div>
+          </div>
+          <div class="hero-meta">
+            <div class="hero-name-row">
+              <h2 class="hero-name">採花仙尊・v董</h2>
+              <span class="spirit-stone-pill" id="spirit-stones-display">💎 100 靈石</span>
+            </div>
+            <div class="hero-location" id="hero-location">📍 合歡宗（新手村）</div>
+            <div class="hero-buffs" id="hero-buffs"></div>
+          </div>
+        </div>
+
+        <!-- HP / MP 進度條 -->
+        <div class="bars-group">
+          <div class="stat-bar-wrap">
+            <div class="stat-bar-label">
+              <span>❤️ 精氣 (HP)</span>
+              <span id="hero-hp-text" class="mono-num">100 / 100</span>
+            </div>
+            <div class="stat-bar-track">
+              <div id="hero-hp-fill" class="stat-bar-fill hp-fill" style="width: 100%"></div>
+            </div>
+          </div>
+          <div class="stat-bar-wrap">
+            <div class="stat-bar-label">
+              <span>💧 靈力 (MP)</span>
+              <span id="hero-mp-text" class="mono-num">50 / 50</span>
+            </div>
+            <div class="stat-bar-track">
+              <div id="hero-mp-fill" class="stat-bar-fill mp-fill" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 衍生屬性摘要 -->
+        <div class="derived-stats" id="derived-stats"></div>
+      </section>
+
+      <!-- 二週目隊友欄：【黃油天尊_和董】 -->
+      <section id="hedong-panel" class="hedong-panel hidden">
+        <div class="hedong-header">
+          <div class="hedong-avatar" id="hedong-avatar">🕶️</div>
+          <div class="hedong-info">
+            <div class="hedong-title">黃油天尊・和董 <span class="ai-tag">AI 自動支援</span></div>
+            <div class="hedong-mood" id="hedong-mood">「v董別發呆了，本天尊已經準備好 4K60FPS 支援了！」</div>
+          </div>
+        </div>
+        <div class="ng-metrics" id="ng-metrics"></div>
+      </section>
+
+      <!-- 5 格隨身法寶裝備欄 -->
+      <section class="equip-section">
+        <div class="section-head">
+          <h3>🎒 隨身法寶欄 <span class="slot-count" id="slot-count">(0/5)</span></h3>
+          <span class="section-hint">詞綴加總一次乘算</span>
+        </div>
+        <div class="equip-grid" id="equip-grid"></div>
+      </section>
+    </aside>
+
+    <!-- 右欄：雙分頁（卡牌戰鬥大廳 / 後宮別院） -->
+    <section class="panel right-panel">
+      <nav class="tab-bar">
+        <button class="tab-btn active" data-tab="battle" id="tab-btn-battle">🎴 修仙卡牌戰鬥大廳</button>
+        <button class="tab-btn" data-tab="harem" id="tab-btn-harem">
+          🌸 後宮別院 (羈絆)
+          <span id="harem-notify-dot" class="notify-dot hidden"></span>
+        </button>
+      </nav>
+
+      <!-- 分頁 1：戰鬥大廳 -->
+      <div id="tab-battle" class="tab-content active">
+        <!-- 戰場舞台：敵人展示 + 意圖 + 黃黑迷因金句框 -->
+        <div class="battle-stage" id="battle-stage">
+          <div class="enemy-top-row">
+            <div class="enemy-portrait-box" id="enemy-portrait-box">
+              <img id="enemy-img" alt="敵人立繪" />
+              <div id="enemy-fallback" class="ink-placeholder enemy-fallback hidden">
+                <span class="seal-char">敵</span>
+                <span class="fallback-sub" id="enemy-fallback-name">外包催債道童</span>
+              </div>
+              <div id="enemy-rank-badge" class="rank-badge">小怪</div>
+              <div id="enemy-broken-tag" class="broken-tag hidden">💥 破衣破防 (-30% 防)</div>
+            </div>
+
+            <div class="enemy-info-col">
+              <div class="enemy-title-row">
+                <h2 id="enemy-name" class="enemy-name">掃地雙修童子</h2>
+                <div id="enemy-intent" class="enemy-intent">⚔️ 預計造成 12 傷害</div>
+              </div>
+
+              <!-- 敵方血條 -->
+              <div class="stat-bar-wrap enemy-hp-wrap">
+                <div class="stat-bar-label">
+                  <span id="enemy-status-tags" class="enemy-status-tags"></span>
+                  <span id="enemy-hp-text" class="mono-num">80 / 80</span>
+                </div>
+                <div class="stat-bar-track enemy-track">
+                  <div id="enemy-hp-fill" class="stat-bar-fill enemy-fill" style="width: 100%"></div>
+                </div>
+              </div>
+
+              <!-- 敵方嗆聲金句框（方案 B：黃黑迷因風 #fbbf24） -->
+              <div class="enemy-quote-box" id="enemy-quote-box">
+                <span class="quote-icon">💬</span>
+                <span id="enemy-quote-text" class="quote-text"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 傷害數字／招式特寫浮層掛載點 -->
+          <div id="stage-floats" class="stage-floats"></div>
+        </div>
+
+        <!-- 固定高度操作區：手牌 / 兩階段盲盒開箱 / 滿包替換 / 下一戰 -->
+        <div class="playmat-container" id="playmat-container">
+          <!-- 正常戰鬥手牌區 -->
+          <div id="hand-view" class="hand-view">
+            <div class="hand-toolbar">
+              <div class="hand-label">🃏 本回合手牌（點擊出招・滑鼠懸停檢視）</div>
+              <div class="hand-controls">
+                <button id="btn-meditate" class="action-pill meditate-btn" title="跳過出牌，恢復 18 MP 與 8 HP">
+                  ⚡ 絕境調息 (+18 MP)
+                </button>
+                <button id="btn-reroll" class="action-pill reroll-btn" title="花費 5 MP 重抽 3 張手牌">
+                  🎲 洗牌重抽 (5 MP)
+                </button>
+              </div>
+            </div>
+            <div id="hand-cards" class="hand-cards"></div>
+          </div>
+
+          <!-- 兩階段開箱區：階段 1 神秘寶箱 -->
+          <div id="chest-view" class="loot-view hidden">
+            <div class="chest-card" id="chest-trigger">
+              <div class="chest-glow"></div>
+              <div class="chest-emoji">🎁</div>
+              <h3 class="chest-title">擊敗強敵！發現神秘法寶盲盒</h3>
+              <p class="chest-desc">點擊解封寶箱，看看今天歐氣爆發還是抽到破洞黑絲襪！</p>
+              <button id="btn-open-chest" class="primary-cta">✨ 點擊解封神秘寶箱</button>
+            </div>
+          </div>
+
+          <!-- 兩階段開箱區：階段 2 裝備揭曉 / 滿包替換 -->
+          <div id="loot-reveal-view" class="loot-view hidden">
+            <div id="loot-card-display" class="loot-reveal-card"></div>
+            <div id="loot-action-area" class="loot-action-area"></div>
+          </div>
+
+          <!-- 戰勝推進下一場 -->
+          <div id="victory-step-view" class="loot-view hidden">
+            <div class="victory-step-card">
+              <div class="victory-step-title" id="victory-step-title">⚔️ 敵人已伏誅！</div>
+              <p class="victory-step-desc" id="victory-step-desc">調息回氣：HP +40、MP +40</p>
+              <button id="btn-next-battle" class="primary-cta">➡️ 繼續巡修下一戰</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 即時戰鬥日誌（最新在頂，最多保留 15 筆） -->
+        <div class="combat-log-box">
+          <div class="log-head">
+            <span>📜 即時戰鬥日誌</span>
+            <span class="log-turn-tag" id="turn-counter">第 1 回合</span>
+          </div>
+          <ul id="combat-log" class="combat-log"></ul>
+        </div>
+      </div>
+
+      <!-- 分頁 2：後宮別院（人妻雙面刃羈絆） -->
+      <div id="tab-harem" class="tab-content">
+        <div class="harem-intro">
+          <h3>🌸 後宮別院・人妻雙面刃羈絆</h3>
+          <p>消耗靈石送禮提升好感度，好感達 <strong>50</strong> 即揭開面紗解鎖常駐雙面刃 Buff！（每次送禮花費 <strong>20 靈石</strong>，好感 <strong>+17</strong>，送禮 3 次即可解鎖；擊敗關卡 Boss 更有專屬傳音！）</p>
+        </div>
+        <div id="wives-grid" class="wives-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 第 1・2 關 BOSS 擊破純靜態 5 秒顯示圖（無任何特效動畫） -->
+  <div id="boss-clear-popup" class="boss-clear-popup hidden">
+    <div class="boss-clear-card">
+      <div class="boss-clear-bar">
+        <span id="boss-clear-title">🏆 擊敗關卡 BOSS</span>
+        <button id="btn-close-boss-clear" class="banner-close" title="關閉">✕</button>
+      </div>
+      <div class="boss-clear-img-wrap">
+        <img src="assets/cg/boss_clear_kiss.png?v=10" alt="擊敗關卡BOSS獎勵圖" />
+      </div>
+    </div>
+  </div>
+
+  <!-- 二週目和董救援成功 5 秒黃金閃爍晃動超必殺圖 -->
+  <div id="hedong-rescue-vignette" class="hedong-rescue-vignette hidden"></div>
+  <div id="hedong-rescue-popup" class="hedong-rescue-popup hidden">
+    <div class="hedong-rescue-card">
+      <div class="hedong-rescue-header">
+        <span class="hedong-rescue-badge" id="hedong-rescue-title">⚡ 和董救援成功！</span>
+        <button id="btn-close-hedong-rescue" class="low-hp-close" title="提前關閉">✕</button>
+      </div>
+      <div class="hedong-rescue-img-wrap">
+        <img src="assets/cg/hedong_rescue_beam.png?v=11" alt="和董紳士光束救援" />
+      </div>
+      <div class="hedong-rescue-quote" id="hedong-rescue-quote">「4K60FPS 無碼衝擊！看招！」</div>
+      <div class="low-hp-timer-track">
+        <div id="hedong-rescue-timer-bar" class="hedong-rescue-timer-bar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結局 / 轉場全螢幕彈窗 -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-card" class="modal-card"></div>
+  </div>
+
+  <!-- 圖資狀態檢視彈窗（方便從舊電腦補圖對照） -->
+  <div id="assets-modal" class="modal-overlay hidden">
+    <div class="modal-card assets-modal-card">
+      <div class="modal-top-bar">
+        <h3>🖼️ 圖資掛載狀態清單（覆蓋對應路徑即自動生效）</h3>
+        <button id="btn-close-assets" class="banner-close">✕</button>
+      </div>
+      <p class="assets-tip">從另一台電腦複製舊圖時，直接依照下方檔名放進資料夾，重新整理瀏覽器即無縫套用，免改程式碼。</p>
+      <div id="assets-checklist" class="assets-checklist"></div>
+    </div>
+  </div>
+
+  <!-- 經典 script 載入順序：保證 file:// 雙擊開啟與 http:// 皆 100% 正常運行 -->
+  <script src="js/data.js?v=15"></script>
+  <script src="js/audio.js?v=15"></script>
+  <script src="js/engine.js?v=15"></script>
+  <script src="js/ui.js?v=15"></script>
+</body>
+</html>
